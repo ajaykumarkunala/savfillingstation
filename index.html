@@ -120,6 +120,8 @@ pre#report{white-space:pre-wrap;background:var(--surface2);border-radius:10px;pa
 .ht tfoot td{font-weight:700;border-top:2px solid var(--border);border-bottom:none}
 .ht td.neg{color:var(--bad);font-weight:600}.ht td.pos{color:var(--diesel);font-weight:600}.ht td.okc{color:var(--ok);font-weight:600}
 .ht button{padding:4px 8px;font-size:12px;margin-left:4px}
+.flt{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.flt.on{border-color:var(--accent)}
 .hd{margin-top:14px;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface2)}
 .hd h3{margin:0 0 8px;font-size:15px}
 .hd .tbl{margin-bottom:10px}
@@ -232,6 +234,22 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
         <input type="file" id="fileRestore" accept="application/json,.json" hidden>
       </div>
     </div>
+    <div class="flt noprint" id="histFilter">
+      <div class="row" style="align-items:flex-end">
+        <label class="f" style="flex:1 1 140px">From date<input type="date" id="fFrom"></label>
+        <label class="f" style="flex:1 1 140px">To date<input type="date" id="fTo"></label>
+        <label class="f" style="flex:1 1 140px">Period<select id="fRange">
+          <option value="">Custom / all</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+          <option value="tm">This month</option><option value="lm">Last month</option></select></label>
+        <label class="f" style="flex:1 1 120px">Fuel<select id="fFuel"><option value="">Petrol + Diesel</option><option value="P">Petrol only</option><option value="D">Diesel only</option></select></label>
+        <label class="f" style="flex:1 1 150px">Pump boy<select id="fPb"><option value="">All pump boys</option></select></label>
+        <label class="f" style="flex:1 1 120px">Status<select id="fStatus"><option value="">Any</option><option value="Tally">Tally</option><option value="Short">Short</option><option value="Excess">Excess</option></select></label>
+        <label class="f" style="flex:1 1 120px">Min sale (₹)<input type="number" id="fMin" inputmode="decimal" step="1"></label>
+        <label class="f" style="flex:1 1 120px">Max sale (₹)<input type="number" id="fMax" inputmode="decimal" step="1"></label>
+        <button id="fClear">Clear filters</button>
+      </div>
+      <div class="note" id="fInfo" style="margin:6px 0 0"></div>
+    </div>
     <div class="tbl" id="histBox"></div>
     <div id="histDetail"></div>
   </div>
@@ -293,6 +311,10 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   var DENOMS=[500,200,100,50,20,10,5,2,1];
   var FUEL={P:'Petrol',D:'Diesel'};
 
+  /* dates are handled in local time: toISOString() is UTC and gives the previous day in India before 5:30 AM */
+  function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function today(){return ymd(new Date());}
+  function addDays(ds,n){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(ds||'');var d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date();d.setDate(d.getDate()+n);return ymd(d);}
   function defaults(){
     var nz=[];
     // Default assignment follows the brief: PB1 -> MPD1 N1,N2 ; PB2 -> MPD2 N3 ; PB3 -> MPD2 N4. Others unassigned.
@@ -301,7 +323,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
       nz.push({id:'M'+m+'N'+n,mpd:m,n:n,fuel:n<=2?'D':'P',open:'',close:'',pb:asg[m+'-'+n]});
     }
     var pbs=[1,2,3].map(function(i){return {name:'Pump boy '+i,cash:'',cashDay:'',cashNight:'',online:'',den:{},denDay:{},denNight:{}};});
-    return {date:new Date().toISOString().slice(0,10),ratePetrol:'',rateDiesel:'',test:10,msOpen:'',hsdOpen:'',msDen:'',hsdDen:'',nz:nz,pbs:pbs};
+    return {date:today(),ratePetrol:'',rateDiesel:'',test:10,msOpen:'',hsdOpen:'',msDen:'',hsdDen:'',nz:nz,pbs:pbs};
   }
   var S=defaults();
   try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.nz&&p.pbs)S=p;}}catch(e){}
@@ -681,7 +703,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   function snapshot(){
     var T=totals();
     return {
-      date:S.date||new Date().toISOString().slice(0,10),savedAt:new Date().toISOString(),
+      date:S.date||today(),savedAt:new Date().toISOString(),
       ratePetrol:num(S.ratePetrol),rateDiesel:num(S.rateDiesel),test:num(S.test),
       nz:S.nz.map(function(z){var r=calcNz(z);return {id:z.id,mpd:z.mpd,n:z.n,fuel:z.fuel,open:z.open,close:z.close,has:r.has,test:r2(r.test),net:r2(r.net),amt:r2(r.amt),pb:z.pb>0?(S.pbs[z.pb-1].name||('Pump boy '+z.pb)):'Unassigned'};}),
       pbs:S.pbs.map(function(p,i){return {name:p.name,expected:r2(T.pb[i]),cash:num(p.cash),cashDay:num(p.cashDay),cashNight:num(p.cashNight),online:num(p.online),den:JSON.parse(JSON.stringify(p.den||{}))};}),
@@ -701,25 +723,95 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   function dcls(df){return Math.abs(df)<0.5?'okc':(df<0?'neg':'pos');}
   function dtxt(df){return Math.abs(df)<0.5?'Tally':((df>0?'+':'')+inr(df));}
   function statusOf(df,has){return !has?'No data':(Math.abs(df)<0.5?'Tally':(df<0?'Short':'Excess'));}
+  /* ---------- sales filter (history) ---------- */
+  var FL={from:'',to:'',fuel:'',pb:'',status:'',min:'',max:''};
+  function fActive(){return !!(FL.from||FL.to||FL.fuel||FL.pb||FL.status||FL.min!==''||FL.max!=='');}
+  /* the figures of one saved shift, limited to the chosen fuel and pump boy */
+  function histView(x){
+    var v={cells:[],litP:0,litD:0,sale:0,has:false};
+    x.nz.forEach(function(z){
+      var ok=z.has&&(!FL.fuel||z.fuel===FL.fuel)&&(!FL.pb||z.pb===FL.pb);
+      v.cells.push(ok?z.net:null);
+      if(ok){v.has=true;if(z.fuel==='P')v.litP+=z.net;else v.litD+=z.net;v.sale+=z.amt;}
+    });
+    if(FL.pb){
+      var p=x.pbs.filter(function(q){return q.name===FL.pb;})[0];
+      v.coll=p?p.cash+p.online:0;v.diff=p?v.coll-p.expected:0;v.st=p?statusOf(v.diff,p.expected>0):'No data';v.inShift=!!p&&(p.expected>0||v.coll>0||v.has);
+    }else{v.coll=x.tot.coll;v.diff=x.tot.diff;v.st=statusOf(x.tot.diff,x.tot.sale>0);v.inShift=true;}
+    if(!FL.fuel&&!FL.pb)v.sale=x.tot.sale;
+    return v;
+  }
+  function histMatch(x,v){
+    if(FL.from&&x.date<FL.from)return false;
+    if(FL.to&&x.date>FL.to)return false;
+    if(!v.inShift)return false;
+    if(FL.fuel&&!v.has)return false;
+    if(FL.status&&v.st!==FL.status)return false;
+    if(FL.min!==''&&v.sale<num(FL.min))return false;
+    if(FL.max!==''&&v.sale>num(FL.max))return false;
+    return true;
+  }
+  function filteredHist(){return HIST.filter(function(x){return histMatch(x,histView(x));});}
+  function fillPbFilter(){
+    var sel=$('fPb');if(!sel)return;
+    var names={};HIST.forEach(function(x){(x.pbs||[]).forEach(function(p){if(p.name)names[p.name]=1;});});
+    var h='<option value="">All pump boys</option>';
+    Object.keys(names).sort().forEach(function(n){h+='<option value="'+esc(n)+'">'+esc(n)+'</option>';});
+    sel.innerHTML=h;
+    if(FL.pb&&!names[FL.pb])FL.pb='';
+    sel.value=FL.pb;
+  }
+  function f2(v){return v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});}
   function renderHistory(){
     var box=$('histBox');$('histDetail').innerHTML='';
-    if(!HIST.length){box.innerHTML='<div class="note">No saved shifts yet. Enter readings and press <b>Save today to history</b>, or <b>Start next shift</b>.</div>';return;}
+    fillPbFilter();
+    if($('histFilter'))$('histFilter').classList.toggle('on',fActive());
+    if(!HIST.length){box.innerHTML='<div class="note">No saved shifts yet. Enter readings and press <b>Save today to history</b>, or <b>Start next shift</b>.</div>';if($('fInfo'))$('fInfo').textContent='';return;}
+    var rows=[];
+    HIST.forEach(function(x,idx){var v=histView(x);if(histMatch(x,v))rows.push({x:x,v:v,idx:idx});});
+    var lbl=(FL.fuel?FUEL[FL.fuel]+' ':'')+'sale'+(FL.pb?' ('+FL.pb+')':'');
+    $('fInfo').textContent=fActive()?('Showing '+rows.length+' of '+HIST.length+' saved shifts.'+(FL.fuel||FL.pb?' Litres and sale count only '+(FL.fuel?FUEL[FL.fuel].toLowerCase()+' nozzles':'')+(FL.fuel&&FL.pb?' run by ':'')+(FL.pb?(FL.fuel?'':'nozzles run by ')+FL.pb:'')+'.':'')+(FL.pb?' Collected and difference are for '+FL.pb+'.':(FL.fuel?' Collected and difference are for the whole shift.':''))):'';
+    if(!rows.length){box.innerHTML='<div class="note">No saved shifts match these filters.</div>';return;}
+    var cols=[];
+    for(var m=1;m<=2;m++)for(var n=1;n<=4;n++){var fu=n<=2?'D':'P';if(!FL.fuel||FL.fuel===fu)cols.push({i:(m-1)*4+n-1,t:'MPD'+m+' N'+n+'<br>'+FUEL[fu]+' L'});}
+    var showP=FL.fuel!=='D',showD=FL.fuel!=='P';
     var h='<table class="ht"><thead><tr><th>Shift date</th>';
-    for(var m=1;m<=2;m++)for(var n=1;n<=4;n++)h+='<th>MPD'+m+' N'+n+'<br>'+(n<=2?'Diesel':'Petrol')+' L</th>';
-    h+='<th>Petrol L</th><th>Diesel L</th><th>Sale</th><th>Collected</th><th>Difference</th><th></th></tr></thead><tbody>';
-    var sum=[0,0,0,0,0,0,0,0],sP=0,sD=0,sS=0,sC=0,sF=0;
-    HIST.slice().reverse().forEach(function(x){
-      var idx=HIST.indexOf(x);
+    cols.forEach(function(c){h+='<th>'+c.t+'</th>';});
+    h+=(showP?'<th>Petrol L</th>':'')+(showD?'<th>Diesel L</th>':'')+'<th>'+esc(lbl.charAt(0).toUpperCase()+lbl.slice(1))+'</th><th>Collected</th><th>Difference</th><th></th></tr></thead><tbody>';
+    var sum={},sP=0,sD=0,sS=0,sC=0,sF=0;
+    rows.slice().reverse().forEach(function(r){
+      var x=r.x,v=r.v;
       h+='<tr><td>'+esc(fmtDate(x.date))+'</td>';
-      x.nz.forEach(function(z,i){h+='<td>'+(z.has?(Math.round(z.net*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2}):'–')+'</td>';if(z.has)sum[i]+=z.net;});
-      h+='<td>'+x.tot.litP.toLocaleString('en-IN',{minimumFractionDigits:2})+'</td><td>'+x.tot.litD.toLocaleString('en-IN',{minimumFractionDigits:2})+'</td><td>'+inr(x.tot.sale)+'</td><td>'+inr(x.tot.coll)+'</td><td class="'+dcls(x.tot.diff)+'">'+dtxt(x.tot.diff)+'</td>'+
-        '<td class="noprint"><button data-view="'+idx+'">Details</button><button data-del="'+idx+'">Delete</button></td></tr>';
-      sP+=x.tot.litP;sD+=x.tot.litD;sS+=x.tot.sale;sC+=x.tot.coll;sF+=x.tot.diff;
+      cols.forEach(function(c){var val=v.cells[c.i];h+='<td>'+(val===null?'–':f2(val))+'</td>';if(val!==null)sum[c.i]=(sum[c.i]||0)+val;});
+      h+=(showP?'<td>'+f2(v.litP)+'</td>':'')+(showD?'<td>'+f2(v.litD)+'</td>':'')+'<td>'+inr(v.sale)+'</td><td>'+inr(v.coll)+'</td><td class="'+dcls(v.diff)+'">'+dtxt(v.diff)+'</td>'+
+        '<td class="noprint"><button data-view="'+r.idx+'">Details</button><button data-del="'+r.idx+'">Delete</button></td></tr>';
+      sP+=v.litP;sD+=v.litD;sS+=v.sale;sC+=v.coll;sF+=v.diff;
     });
-    h+='</tbody><tfoot><tr><td>Total ('+HIST.length+' shift'+(HIST.length>1?'s':'')+')</td>';
-    sum.forEach(function(v){h+='<td>'+v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td>';});
-    h+='<td>'+sP.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+sD.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+inr(sS)+'</td><td>'+inr(sC)+'</td><td class="'+dcls(sF)+'">'+dtxt(sF)+'</td><td></td></tr></tfoot></table>';
+    h+='</tbody><tfoot><tr><td>Total ('+rows.length+' shift'+(rows.length>1?'s':'')+')</td>';
+    cols.forEach(function(c){h+='<td>'+f2(sum[c.i]||0)+'</td>';});
+    h+=(showP?'<td>'+f2(sP)+'</td>':'')+(showD?'<td>'+f2(sD)+'</td>':'')+'<td>'+inr(sS)+'</td><td>'+inr(sC)+'</td><td class="'+dcls(sF)+'">'+dtxt(sF)+'</td><td></td></tr></tfoot></table>';
     box.innerHTML=h;
+  }
+  function wireFilter(){
+    var map={fFrom:'from',fTo:'to',fFuel:'fuel',fPb:'pb',fStatus:'status',fMin:'min',fMax:'max'};
+    Object.keys(map).forEach(function(id){
+      var el=$(id);
+      el.addEventListener(el.tagName==='SELECT'?'change':'input',function(){
+        FL[map[id]]=el.value;if(id==='fFrom'||id==='fTo')$('fRange').value='';renderHistory();
+      });
+    });
+    $('fRange').addEventListener('change',function(){
+      var r=this.value,t=today(),from='',to='';
+      if(r==='7'||r==='30'){from=addDays(t,-(+r-1));to=t;}
+      else if(r==='tm'){from=t.slice(0,8)+'01';to=t;}
+      else if(r==='lm'){var first=t.slice(0,8)+'01';to=addDays(first,-1);from=to.slice(0,8)+'01';}
+      FL.from=from;FL.to=to;$('fFrom').value=from;$('fTo').value=to;renderHistory();
+    });
+    $('fClear').addEventListener('click',function(){
+      Object.keys(FL).forEach(function(k){FL[k]='';});
+      ['fFrom','fTo','fRange','fFuel','fPb','fStatus','fMin','fMax'].forEach(function(id){$(id).value='';});
+      renderHistory();
+    });
   }
   function showDetail(idx){
     var x=HIST[idx];if(!x)return;
@@ -767,6 +859,8 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   }
   function exportHistoryXlsx(){
     if(!HIST.length){alert('No saved shifts yet.');return;}
+    var HIST=filteredHist();   /* only the shifts the sales filter shows */
+    if(!HIST.length){alert('No saved shifts match the filters.');return;}
     /* Sheet 1: nozzle summary, one row per shift */
     var hd=[H('Shift date')];
     for(var m=1;m<=2;m++)for(var n=1;n<=4;n++)hd.push(H('MPD'+m+' N'+n+(n<=2?' Diesel L':' Petrol L')));
@@ -815,7 +909,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   }
   function backupHistory(){
     if(!HIST.length){alert('No saved shifts yet.');return;}
-    downloadBlob(new Blob([JSON.stringify({app:'petrol-pump-settlement',history:HIST})],{type:'application/json'}),'pump-history-backup-'+new Date().toISOString().slice(0,10)+'.json');
+    downloadBlob(new Blob([JSON.stringify({app:'petrol-pump-settlement',history:HIST})],{type:'application/json'}),'pump-history-backup-'+today()+'.json');
   }
   function restoreHistory(file){
     var rd=new FileReader();
@@ -1307,7 +1401,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
     }
   }
   async function saveSlip(mpd,kind,im){
-    var date=S.date||new Date().toISOString().slice(0,10);
+    var date=S.date||today();
     var name='MPD'+mpd+'_'+(kind==='close'?'closing':'opening')+'.jpg';
     var folder='Shift-'+date,perm=true;
     try{
@@ -1557,7 +1651,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
     if(S.hsdOpen!=='')S.hsdOpen=String(r2(num(S.hsdOpen)-Tn.litD));
     S.nz.forEach(function(z){if(z.close!=='')z.open=z.close;z.close='';});
     S.pbs.forEach(function(p){p.cash='';p.cashDay='';p.cashNight='';p.online='';p.den={};p.denDay={};p.denNight={};});
-    if(S.date){var d=new Date(S.date+'T00:00:00');d.setDate(d.getDate()+1);S.date=d.toISOString().slice(0,10);}
+    S.date=addDays(S.date||today(),1);
     save();build();$('report').hidden=true;cloudAdoptLocal();
   });
   $('btnReset').addEventListener('click',function(){
@@ -1731,7 +1825,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
       meta=meta||{};
       if(!d||!d.date){
         if(meta.fromCache||CL.date)return;                /* first ever use: make this screen the shared shift (only once the server confirmed nothing exists) */
-        var ds=S.date||new Date().toISOString().slice(0,10);
+        var ds=S.date||today();
         CL.seed=true;fb.setMeta({date:ds});openShift(ds);return;
       }
       if(d.date!==CL.date)openShift(d.date);
@@ -1815,7 +1909,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   }
   /*CLOUD_END*/
 
-  build();renderHistory();
+  wireFilter();build();renderHistory();
   wireCloudUi();initCloud();
   try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
 })();
