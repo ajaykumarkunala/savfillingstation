@@ -1,4 +1,5 @@
-/ Only the two signed-in accounts may call it, so strangers cannot use up your API credit.
+// Reads a dispenser totalizer slip image with Claude and returns the nozzle readings.
+// Only the two signed-in accounts may call it, so strangers cannot use up your API credit.
 //
 // Netlify environment variables:
 //   ANTHROPIC_API_KEY  (required)  your Anthropic API key
