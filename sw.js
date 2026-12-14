@@ -1,5 +1,5 @@
 /* Keeps the app available offline. The shift data itself is handled by Firebase (it keeps its own offline copy). */
-const CACHE = 'sav-settlement-v1';
+const CACHE = 'sav-settlement-v2';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
