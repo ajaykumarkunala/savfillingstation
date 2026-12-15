@@ -3,3 +3,9 @@
 
 [functions]
   directory = "netlify/functions"
+
+# Short link for the pump boys' cash (denomination) counter
+[[redirects]]
+  from = "/cash"
+  to = "/#cash"
+  status = 302

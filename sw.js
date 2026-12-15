@@ -1,5 +1,5 @@
 /* Keeps the app available offline. The shift data itself is handled by Firebase (it keeps its own offline copy). */
-const CACHE = 'sav-settlement-v2';
+const CACHE = 'sav-settlement-v3';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -18,7 +18,11 @@ self.addEventListener('fetch', function (e) {
   if (!mine) return;                                   /* Firebase data and sign-in calls go straight to the network */
   if (r.mode === 'navigate') {                         /* page: newest version when online, saved copy when offline */
     e.respondWith(fetch(r).then(function (res) {
-      var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', copy); }); return res;
+      /* only a real copy of the app page is kept (never a redirect such as /cash, or an error page) */
+      if (res && res.ok && res.type === 'basic' && !res.redirected) {
+        var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put('index.html', copy); });
+      }
+      return res;
     }).catch(function () { return caches.match('index.html').then(function (m) { return m || caches.match('./'); }); }));
     return;
   }
