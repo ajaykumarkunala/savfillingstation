@@ -152,8 +152,58 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
 .ov[hidden]{display:none}
 .ovcard{background:var(--surface);color:var(--text);border-radius:14px;padding:18px;max-width:380px;width:100%;display:grid;gap:12px;border:1px solid var(--border)}
 .ovcard h2{margin:0;text-transform:none;letter-spacing:0;color:var(--text);font-size:18px}
+/* ---- sub-page navigation ---- */
+.tabs{position:sticky;top:0;z-index:30;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg);
+  padding:8px 0 10px;margin:0 0 6px;border-bottom:1px solid var(--border)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
+.tabs a i{font-style:normal}
+.tabs a:hover{background:var(--surface2)}
+.tabs a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:9px;padding:9px 13px;font-weight:600;text-decoration:none}
+a.btn:hover{background:var(--surface2)}
+a.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+.nextnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.nextnav>:only-child{margin-left:auto}
+.acts{display:grid;gap:12px}
+.act{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center}
+.act span{color:var(--muted);font-size:13px}
+@media (max-width:520px){.act{grid-template-columns:1fr;gap:4px}}
+#rateWarn a,.assign-warn a{color:var(--accent);font-weight:600}
+.denline{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
+.denline b{color:var(--text);font-variant-numeric:tabular-nums}
+.denline .btns{display:flex;gap:8px;flex-wrap:wrap}
+.denline a.btn{padding:7px 11px;font-size:13px}
+/* ---- cash count page ---- */
+.cbar{display:none}
+body[data-view="cash"] .bar:not(.cbar){display:none}
+body[data-view="cash"] .cbar{display:block}
+.cbar .big{font-size:26px}
+.cash-lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{flex:1 1 120px;padding:12px 10px;font-size:15px;border-radius:11px}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cn{display:grid;grid-template-columns:78px 52px minmax(56px,1fr) 52px minmax(84px,auto);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
+.cn:last-child{border-bottom:none}
+.cn .nt{display:flex;align-items:center;justify-content:center;height:44px;border-radius:8px;font-weight:800;font-size:17px;color:#1b1f27;
+  border:1px solid rgba(0,0,0,.12);font-variant-numeric:tabular-nums}
+.cn .nt.coin{border-radius:99px;width:44px;margin:0 auto;font-size:15px;background:#d9dbe0}
+.nt.d500{background:#c9c6b4}.nt.d200{background:#f6c94a}.nt.d100{background:#c6b4e3}.nt.d50{background:#8fd8ea}
+.nt.d20{background:#cfdf7a}.nt.d10{background:#b9825a;color:#fff}
+.cn button.step{height:48px;font-size:24px;line-height:1;padding:0;border-radius:11px}
+.cn input{height:48px;text-align:center;font-size:20px;font-weight:700;padding:4px}
+.cn .ca{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:15px}
+.cn .ca.on{color:var(--text);font-weight:700}
+.cash-info .ln{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}
+.cash-info .ln span{color:var(--muted)}
+.cash-info .ln b{font-variant-numeric:tabular-nums}
+.cash-info .diff{margin-top:8px}
+@media (max-width:420px){.cn{grid-template-columns:64px 46px minmax(48px,1fr) 46px minmax(70px,auto);gap:6px}.cn .nt{font-size:15px}}
 @media print{
-  .bar,.noprint,button,summary{display:none!important}
+  .bar,.cbar,.noprint,button,summary{display:none!important}
   body{background:#fff;padding:0}
 }
 </style>
@@ -164,107 +214,162 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
     <h1>⛽ Shift Settlement
       <small>2 MPDs · 8 nozzles · 3 pump boys · shift 9:00 AM → next day 9:00 AM</small></h1>
     <div class="row noprint">
+      <span id="shiftChip" class="sync"></span>
       <span id="syncChip" class="sync off">☁ Not signed in</span><button id="btnCloud">Sign in</button>
-      <button id="btnImport" class="primary" title="Load a Shift-....xlsx file that you exported from this page">Import Excel</button><input type="file" id="fileImport" accept=".xlsx" hidden>
-      <button id="btnNext" title="Copies today's closing readings into tomorrow's opening readings and clears collections">Start next shift</button>
-      <button id="btnReset">Clear all</button>
       <button id="btnTheme" aria-label="Toggle theme">🌓</button>
     </div>
   </header>
+  <nav class="tabs noprint" id="tabs" aria-label="Sections">
+    <a href="#shift" data-tab="shift"><i>🗓</i>Shift</a>
+    <a href="#readings" data-tab="readings"><i>⛽</i>Readings</a>
+    <a href="#collections" data-tab="collections"><i>👥</i>Collections</a>
+    <a href="#cash" data-tab="cash"><i>🧮</i>Cash count</a>
+    <a href="#summary" data-tab="summary"><i>📊</i>Summary</a>
+    <a href="#history" data-tab="history"><i>🗂</i>History</a>
+  </nav>
   <div class="assign-warn" id="importMsg" style="margin:0 0 12px"></div>
 
-  <div class="card">
-    <div class="row">
-      <label class="f" style="flex:1 1 150px">Shift start date
-        <input type="date" id="date"></label>
-      <label class="f" style="flex:1 1 130px">Petrol rate (₹/L)
-        <input type="number" id="ratePetrol" inputmode="decimal" step="0.01"></label>
-      <label class="f" style="flex:1 1 130px">Diesel rate (₹/L)
-        <input type="number" id="rateDiesel" inputmode="decimal" step="0.01"></label>
-      <label class="f" style="flex:1 1 170px">Test per MPD, per fuel (L)
-        <input type="number" id="testL" inputmode="decimal" step="0.1"></label>
-    </div>
-    <div class="note">Test litres go back into the tank, so they are deducted from sale. Each MPD’s test quantity is split equally between its two nozzles of that fuel (10 L → 5 L + 5 L). Set the rate before entering readings.</div>
-  </div>
-
-  <h2>Tank stock &amp; density</h2>
-  <div class="card">
-    <div class="row">
-      <label class="f" style="flex:1 1 150px">MS opening stock (L)
-        <input type="number" id="msOpen" inputmode="decimal" step="0.01"></label>
-      <label class="f" style="flex:1 1 150px">MS density (kg/m³)
-        <input type="number" id="msDen" inputmode="decimal" step="0.1" placeholder="e.g. 745.0"></label>
-      <label class="f" style="flex:1 1 150px">HSD opening stock (L)
-        <input type="number" id="hsdOpen" inputmode="decimal" step="0.01"></label>
-      <label class="f" style="flex:1 1 150px">HSD density (kg/m³)
-        <input type="number" id="hsdDen" inputmode="decimal" step="0.1" placeholder="e.g. 830.0"></label>
-    </div>
-    <div class="stats" id="stockStats" style="margin-top:12px"></div>
-    <div class="note">MS = Motor Spirit (petrol), HSD = High Speed Diesel. Book closing stock = opening stock − litres sold (test litres go back to the tank, so they are not counted as sold). It does not include any tank-lorry delivery received during the shift. When you press Start next shift, the book closing stock becomes the next opening stock, and you can edit it.</div>
-  </div>
-
-  <h2>1 · Meter readings</h2>
-  <div class="grid2" id="mpds"></div>
-  <div class="assign-warn" id="assignWarn"></div>
-
-  <h2>2 · Pump boy collections</h2>
-  <div class="grid3" id="pbs"></div>
-
-  <h2>3 · Day summary</h2>
-  <div class="stats" id="stats"></div>
-  <div class="card" style="margin-top:12px">
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <b>Shareable summary</b>
-      <div class="row noprint"><button id="btnReport" class="primary">Generate summary</button>
-      <button id="btnXlsx" class="primary">Export to Excel</button><button id="btnCopy">Copy</button><button id="btnPrint">Print</button></div>
-    </div>
-    <pre id="report" hidden></pre>
-  </div>
-
-  <h2>4 · History</h2>
-  <div class="card">
-    <div class="row noprint" style="justify-content:space-between;align-items:center;margin-bottom:10px">
-      <div class="note" style="margin:0;flex:1 1 260px">Every shift is saved here automatically when you press <b>Start next shift</b>, or any time with <b>Save today</b>. History stays in this browser only, so take a <b>Backup</b> now and then.</div>
+  <!-- ============ SHIFT ============ -->
+  <section class="view" data-view="shift" hidden>
+    <h2>Shift details</h2>
+    <div class="card">
       <div class="row">
-        <button id="btnSaveDay" class="primary">Save today to history</button>
-        <button id="btnHistXlsx">Export history (Excel)</button>
-        <button id="btnBackup">Backup</button>
-        <button id="btnRestore">Restore</button>
-        <button id="btnHistClear">Clear history</button>
-        <input type="file" id="fileRestore" accept="application/json,.json" hidden>
+        <label class="f" style="flex:1 1 150px">Shift start date
+          <input type="date" id="date"></label>
+        <label class="f" style="flex:1 1 130px">Petrol rate (₹/L)
+          <input type="number" id="ratePetrol" inputmode="decimal" step="0.01"></label>
+        <label class="f" style="flex:1 1 130px">Diesel rate (₹/L)
+          <input type="number" id="rateDiesel" inputmode="decimal" step="0.01"></label>
+        <label class="f" style="flex:1 1 170px">Test per MPD, per fuel (L)
+          <input type="number" id="testL" inputmode="decimal" step="0.1"></label>
       </div>
+      <div class="note">Test litres go back into the tank, so they are deducted from sale. Each MPD’s test quantity is split equally between its two nozzles of that fuel (10 L → 5 L + 5 L). Set the rate before entering readings.</div>
     </div>
-    <div class="flt noprint" id="histFilter">
-      <div class="row" style="align-items:flex-end">
-        <label class="f" style="flex:1 1 140px">From date<input type="date" id="fFrom"></label>
-        <label class="f" style="flex:1 1 140px">To date<input type="date" id="fTo"></label>
-        <label class="f" style="flex:1 1 140px">Period<select id="fRange">
-          <option value="">Custom / all</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
-          <option value="tm">This month</option><option value="lm">Last month</option></select></label>
-        <label class="f" style="flex:1 1 120px">Fuel<select id="fFuel"><option value="">Petrol + Diesel</option><option value="P">Petrol only</option><option value="D">Diesel only</option></select></label>
-        <label class="f" style="flex:1 1 150px">Pump boy<select id="fPb"><option value="">All pump boys</option></select></label>
-        <label class="f" style="flex:1 1 120px">Status<select id="fStatus"><option value="">Any</option><option value="Tally">Tally</option><option value="Short">Short</option><option value="Excess">Excess</option></select></label>
-        <label class="f" style="flex:1 1 120px">Min sale (₹)<input type="number" id="fMin" inputmode="decimal" step="1"></label>
-        <label class="f" style="flex:1 1 120px">Max sale (₹)<input type="number" id="fMax" inputmode="decimal" step="1"></label>
-        <button id="fClear">Clear filters</button>
-      </div>
-      <div class="note" id="fInfo" style="margin:6px 0 0"></div>
-    </div>
-    <div class="tbl" id="histBox"></div>
-    <div id="histDetail"></div>
-  </div>
 
-  <h2>5 · Receipt slips</h2>
-  <div class="card">
-    <div class="row noprint" style="justify-content:space-between;align-items:center;margin-bottom:6px">
-      <div class="note" id="slipFolderNote" style="margin:0;flex:1 1 280px"></div>
+    <h2>Tank stock &amp; density</h2>
+    <div class="card">
       <div class="row">
-        <button id="btnPickFolder" class="primary">Choose slips folder</button>
-        <button id="btnSlipZipAll">Download all slips (ZIP)</button>
+        <label class="f" style="flex:1 1 150px">MS opening stock (L)
+          <input type="number" id="msOpen" inputmode="decimal" step="0.01"></label>
+        <label class="f" style="flex:1 1 150px">MS density (kg/m³)
+          <input type="number" id="msDen" inputmode="decimal" step="0.1" placeholder="e.g. 745.0"></label>
+        <label class="f" style="flex:1 1 150px">HSD opening stock (L)
+          <input type="number" id="hsdOpen" inputmode="decimal" step="0.01"></label>
+        <label class="f" style="flex:1 1 150px">HSD density (kg/m³)
+          <input type="number" id="hsdDen" inputmode="decimal" step="0.1" placeholder="e.g. 830.0"></label>
+      </div>
+      <div class="stats" id="stockStats" style="margin-top:12px"></div>
+      <div class="note">MS = Motor Spirit (petrol), HSD = High Speed Diesel. Book closing stock = opening stock − litres sold (test litres go back to the tank, so they are not counted as sold). It does not include any tank-lorry delivery received during the shift. When you press Start next shift, the book closing stock becomes the next opening stock, and you can edit it.</div>
+    </div>
+
+    <h2>Shift actions</h2>
+    <div class="card noprint">
+      <div class="acts">
+        <div class="act"><button id="btnNext" class="primary">Start next shift</button><span>Saves this shift to history, moves closing readings and book stock into the next shift’s opening, and clears the collections.</span></div>
+        <div class="act"><button id="btnImport">Import Excel</button><input type="file" id="fileImport" accept=".xlsx" hidden><span>Loads a Shift-….xlsx file that was exported from the Summary page.</span></div>
+        <div class="act"><button id="btnReset" class="danger">Clear all</button><span>Empties every reading, collection and rate on screen. Saved history is not touched.</span></div>
       </div>
     </div>
-    <div id="slipList"></div>
-  </div>
+    <div class="nextnav noprint"><a class="btn primary" href="#readings">Next: Meter readings →</a></div>
+  </section>
+
+  <!-- ============ READINGS ============ -->
+  <section class="view" data-view="readings" hidden>
+    <div class="assign-warn" id="rateWarn" style="margin-top:0">⚠ Fuel rates are not set yet, so amounts show as ₹0. <a href="#shift">Set the rates on the Shift page</a>.</div>
+    <h2>Meter readings</h2>
+    <div class="grid2" id="mpds"></div>
+    <div class="assign-warn" id="assignWarn"></div>
+    <div class="nextnav noprint"><a class="btn" href="#shift">← Shift</a><a class="btn primary" href="#collections">Next: Collections →</a></div>
+  </section>
+
+  <!-- ============ COLLECTIONS ============ -->
+  <section class="view" data-view="collections" hidden>
+    <h2>Pump boy collections</h2>
+    <div class="note" style="margin:-4px 0 12px">Type the cash and online amounts, or tap <b>Count day cash</b> / <b>Count night cash</b> to count the notes on the Cash count page. The counted total fills the cash box automatically.</div>
+    <div class="grid3" id="pbs"></div>
+    <div class="nextnav noprint"><a class="btn" href="#readings">← Readings</a><a class="btn primary" href="#summary">Next: Summary →</a></div>
+  </section>
+
+  <!-- ============ CASH COUNT (denominations) ============ -->
+  <section class="view" data-view="cash" hidden>
+    <div class="card cash-top">
+      <div class="cash-lbl">Whose cash?</div>
+      <div class="seg" id="cashWho"></div>
+      <div class="cash-lbl" id="cashWhenLbl" style="margin-top:12px">Which collection?</div>
+      <div class="seg" id="cashWhen">
+        <button type="button" data-when="Day">☀ Day · 9 PM</button>
+        <button type="button" data-when="Night">🌙 Night · morning</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px;padding:8px 10px">
+      <div id="cashRows"></div>
+    </div>
+    <div class="card cash-info" id="cashInfo" style="margin-top:12px"></div>
+    <div class="nextnav noprint"><button id="cashClear" class="danger">Clear this count</button><a class="btn primary" href="#collections">Done · back to Collections</a></div>
+  </section>
+
+  <!-- ============ SUMMARY ============ -->
+  <section class="view" data-view="summary" hidden>
+    <h2>Day summary</h2>
+    <div class="stats" id="stats"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <b>Shareable summary</b>
+        <div class="row noprint"><button id="btnReport" class="primary">Generate summary</button>
+        <button id="btnXlsx" class="primary">Export to Excel</button><button id="btnCopy">Copy</button><button id="btnPrint">Print</button></div>
+      </div>
+      <pre id="report" hidden></pre>
+    </div>
+    <div class="nextnav noprint"><a class="btn" href="#collections">← Collections</a><a class="btn" href="#shift">Shift actions (Start next shift) →</a></div>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section class="view" data-view="history" hidden>
+    <h2>Saved shifts</h2>
+    <div class="card">
+      <div class="row noprint" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="note" style="margin:0;flex:1 1 260px">Every shift is saved here automatically when you press <b>Start next shift</b>, or any time with <b>Save today</b>. When you are signed in, history is shared online; take a <b>Backup</b> now and then.</div>
+        <div class="row">
+          <button id="btnSaveDay" class="primary">Save today to history</button>
+          <button id="btnHistXlsx">Export history (Excel)</button>
+          <button id="btnBackup">Backup</button>
+          <button id="btnRestore">Restore</button>
+          <button id="btnHistClear">Clear history</button>
+          <input type="file" id="fileRestore" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="flt noprint" id="histFilter">
+        <div class="row" style="align-items:flex-end">
+          <label class="f" style="flex:1 1 140px">From date<input type="date" id="fFrom"></label>
+          <label class="f" style="flex:1 1 140px">To date<input type="date" id="fTo"></label>
+          <label class="f" style="flex:1 1 140px">Period<select id="fRange">
+            <option value="">Custom / all</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+            <option value="tm">This month</option><option value="lm">Last month</option></select></label>
+          <label class="f" style="flex:1 1 120px">Fuel<select id="fFuel"><option value="">Petrol + Diesel</option><option value="P">Petrol only</option><option value="D">Diesel only</option></select></label>
+          <label class="f" style="flex:1 1 150px">Pump boy<select id="fPb"><option value="">All pump boys</option></select></label>
+          <label class="f" style="flex:1 1 120px">Status<select id="fStatus"><option value="">Any</option><option value="Tally">Tally</option><option value="Short">Short</option><option value="Excess">Excess</option></select></label>
+          <label class="f" style="flex:1 1 120px">Min sale (₹)<input type="number" id="fMin" inputmode="decimal" step="1"></label>
+          <label class="f" style="flex:1 1 120px">Max sale (₹)<input type="number" id="fMax" inputmode="decimal" step="1"></label>
+          <button id="fClear">Clear filters</button>
+        </div>
+        <div class="note" id="fInfo" style="margin:6px 0 0"></div>
+      </div>
+      <div class="tbl" id="histBox"></div>
+      <div id="histDetail"></div>
+    </div>
+
+    <h2>Receipt slips</h2>
+    <div class="card">
+      <div class="row noprint" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div class="note" id="slipFolderNote" style="margin:0;flex:1 1 280px"></div>
+        <div class="row">
+          <button id="btnPickFolder" class="primary">Choose slips folder</button>
+          <button id="btnSlipZipAll">Download all slips (ZIP)</button>
+        </div>
+      </div>
+      <div id="slipList"></div>
+    </div>
+  </section>
 </div>
 
 <div id="loginOv" class="ov" hidden>
@@ -302,6 +407,12 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
     <div class="bar-item"><span>Online</span><b id="barOnline">₹0.00</b></div>
     <div class="bar-item"><span>Collected</span><b id="barColl">₹0.00</b></div>
     <div class="bar-item"><span id="barDiffLbl">Difference</span><b id="barDiff">₹0.00</b></div>
+  </div>
+</div>
+<div class="bar cbar">
+  <div class="bar-in">
+    <div class="bar-item"><span id="cbarLbl">Counted</span><b id="cbarPcs">0 notes &amp; coins</b></div>
+    <div class="bar-item" style="text-align:right"><span>Total</span><b id="cbarTot" class="big">₹0</b></div>
   </div>
 </div>
 
@@ -374,7 +485,6 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
     var pb=$('pbs');pb.innerHTML='';
     S.pbs.forEach(function(p,i){
       var c=document.createElement('div');c.className='card pb';
-      var den='<div class="dn dh"><span></span><span class="dc">Day · 9 PM</span><span class="dc">Night · morning</span><span class="dm">Amount</span></div>';DENOMS.forEach(function(d){den+='<div class="dn"><span class="dv">₹'+d+'</span><input type="number" min="0" inputmode="numeric" placeholder="0" data-den="day" data-d="'+d+'" data-pb="'+i+'"><input type="number" min="0" inputmode="numeric" placeholder="0" data-den="night" data-d="'+d+'" data-pb="'+i+'"><span class="dm" id="dm'+i+'-'+d+'">₹0</span></div>';});
       c.innerHTML='<input type="text" class="name" data-name="'+i+'" aria-label="Pump boy name">'+
         '<div class="sub" id="pbn'+i+'"></div>'+
         '<div class="expected"><span>Expected collection</span><b id="exp'+i+'">₹0.00</b></div>'+
@@ -383,8 +493,8 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
         '<label class="f" style="grid-column:1/-1">Online / UPI (₹)<input type="number" inputmode="decimal" step="0.01" data-pay="online" data-pb="'+i+'"></label></div>'+
         '<div class="cashsum"><span>Total cash (day + night)</span><b id="cs'+i+'">₹0.00</b></div>'+
         '<div class="diff neutral" id="diff'+i+'"><span id="dl'+i+'">Enter readings</span><span class="amt" id="da'+i+'">₹0.00</span></div>'+
-        '<details open><summary>Currency denominations (day &amp; night cash)</summary><div class="denoms">'+den+'</div>'+
-        '<div class="denom-foot"><span>Day <b id="dd'+i+'">₹0</b> · Night <b id="dn'+i+'">₹0</b> · Total <b id="dt'+i+'">₹0</b></span><span class="note" style="margin:0">Fills the cash fields</span></div></details>';
+        '<div class="denline"><span>Notes counted: Day <b id="dd'+i+'">₹0</b> · Night <b id="dn'+i+'">₹0</b></span>'+
+        '<span class="btns noprint"><a class="btn" href="#cash/'+i+'/day">🧮 Count day cash</a><a class="btn" href="#cash/'+i+'/night">🧮 Count night cash</a></span></div>';
       pb.appendChild(c);
       c.querySelector('[data-name]').value=p.name;
       c.querySelector('[data-name]').addEventListener('input',function(e){p.name=e.target.value;save();refreshAssignSelects();update();});
@@ -393,19 +503,6 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
         el.addEventListener('input',function(){p[el.dataset.pay]=el.value;syncPb(p);save();update();});
         el.addEventListener('focus',function(){el.select();});
       });
-      c.querySelectorAll('[data-den]').forEach(function(el){
-        var kind=el.dataset.den==='day'?'Day':'Night',dd=el.dataset.d;
-        el.value=p['den'+kind][dd]||'';
-        el.addEventListener('input',function(){
-          p['den'+kind][dd]=el.value;
-          var tot=denTotalKind(p,kind);
-          p['cash'+kind]=tot>0?String(tot):'';
-          c.querySelector('[data-pay="cash'+kind+'"]').value=p['cash'+kind];
-          syncPb(p);save();update();
-        });
-        el.addEventListener('focus',function(){el.select();});
-      });
-      
     });
     update();
   }
@@ -488,9 +585,8 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
       var d=$('diff'+i);d.className='diff '+st;
       $('dl'+i).textContent=label(st)+(st==='ok'||st==='neutral'?'':'  ·  collected '+inr(coll));
       $('da'+i).textContent=(st==='neutral')?'₹0.00':((diff>0?'+':'')+inr(diff));
-      $('dd'+i).textContent=inr(denTotalKind(p,'Day')).replace('.00','');$('dn'+i).textContent=inr(denTotalKind(p,'Night')).replace('.00','');$('dt'+i).textContent=inr(denTotal(p)).replace('.00','');
+      $('dd'+i).textContent=inr(denTotalKind(p,'Day')).replace('.00','');$('dn'+i).textContent=inr(denTotalKind(p,'Night')).replace('.00','');
       $('cs'+i).textContent=inr(num(p.cash));
-      DENOMS.forEach(function(d){var n=num(p.den[d]);var e=$('dm'+i+'-'+d);e.textContent=inr(n*d).replace('.00','');e.className='dm'+(n>0?' on':'');});
     });
 
     var aw=$('assignWarn');
@@ -513,8 +609,124 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
       stat('Test returned (P / D)',ltr(T.testP)+' / '+ltr(T.testD))+
       stat('Total sale',inr(T.sale))+stat('Cash',inr(T.cash))+stat('Day cash (9 PM)',inr(T.cashDay||0))+stat('Night cash (morning)',inr(T.cashNight||0))+stat('Online',inr(T.online))+
       stat('Net difference',(T.sale>0?((T.diff>0?'+':'')+inr(T.diff)):'₹0.00'));
-    if(rateMissing)$('stats').innerHTML+='<div class="note" style="grid-column:1/-1">⚠ Enter both fuel rates above to see amounts.</div>';
+    if(rateMissing)$('stats').innerHTML+='<div class="note" style="grid-column:1/-1">⚠ Enter both fuel rates on the <a href="#shift">Shift page</a> to see amounts.</div>';
+    $('rateWarn').style.display=rateMissing?'block':'none';
+    $('shiftChip').textContent='🗓 Shift '+fmtDate(S.date||today());
+    renderCash(T);
   }
+
+  /* ---------- Cash count page: count notes and coins for one pump boy (day or night cash), or a quick count ---------- */
+  var CV={who:'0',when:'Day'},CASHBUILT=false,QC={};
+  try{var cvr=JSON.parse(localStorage.getItem('pp-cash-ui')||'null');if(cvr&&cvr.who!==undefined){CV.who=String(cvr.who);CV.when=cvr.when==='Night'?'Night':'Day';}}catch(e){}
+  try{QC=JSON.parse(localStorage.getItem('pp-quick-count')||'{}')||{};}catch(e){QC={};}
+  function saveCV(){try{localStorage.setItem('pp-cash-ui',JSON.stringify(CV));}catch(e){}}
+  function saveQC(){try{localStorage.setItem('pp-quick-count',JSON.stringify(QC));}catch(e){}}
+  function cashQuick(){return CV.who==='q';}
+  function cashPb(){if(cashQuick())return null;var p=S.pbs[parseInt(CV.who,10)];if(!p){CV.who='0';p=S.pbs[0];}return p;}
+  function cashObj(){var p=cashPb();return p?(p['den'+CV.when]=p['den'+CV.when]||{}):QC;}
+  function r0(v){return inr(v).replace('.00','');}
+  function buildCash(){
+    var h='';
+    DENOMS.forEach(function(d){
+      h+='<div class="cn"><span class="nt d'+d+(d<10?' coin':'')+'">₹'+d+'</span>'+
+        '<button type="button" class="step" data-step="-1" data-d="'+d+'" aria-label="One less ₹'+d+'">−</button>'+
+        '<input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-cden="'+d+'" aria-label="Number of ₹'+d+'">'+
+        '<button type="button" class="step" data-step="1" data-d="'+d+'" aria-label="One more ₹'+d+'">+</button>'+
+        '<span class="ca" id="ca'+d+'">₹0</span></div>';
+    });
+    $('cashRows').innerHTML=h;
+    $('cashRows').addEventListener('click',function(e){
+      var b=e.target.closest?e.target.closest('button[data-step]'):null;if(!b)return;
+      var d=b.dataset.d,cur=num(cashObj()[d]);setCount(d,Math.max(0,cur+parseInt(b.dataset.step,10)));
+    });
+    $('cashRows').querySelectorAll('input[data-cden]').forEach(function(el){
+      el.addEventListener('input',function(){setCount(el.dataset.cden,el.value);});
+      el.addEventListener('focus',function(){el.select();});
+    });
+    $('cashWho').addEventListener('click',function(e){
+      var b=e.target.closest?e.target.closest('button[data-who]'):null;if(!b)return;
+      CV.who=b.dataset.who;saveCV();renderCash();
+    });
+    $('cashWhen').addEventListener('click',function(e){
+      var b=e.target.closest?e.target.closest('button[data-when]'):null;if(!b)return;
+      CV.when=b.dataset.when;saveCV();renderCash();
+    });
+    $('cashClear').addEventListener('click',function(){
+      var p=cashPb();
+      if(!confirm(p?'Clear the '+CV.when.toLowerCase()+' note count of '+(p.name||'this pump boy')+'? This also empties their '+CV.when.toLowerCase()+' cash amount.':'Clear the quick count?'))return;
+      if(p){p['den'+CV.when]={};applyCount(p);}else{QC={};saveQC();}
+      renderCash();
+    });
+    CASHBUILT=true;
+  }
+  /* the counted total becomes that pump boy's day / night cash, exactly like typing it on Collections */
+  function applyCount(p){
+    var tot=denTotalKind(p,CV.when),i=S.pbs.indexOf(p);
+    p['cash'+CV.when]=tot>0?String(tot):'';
+    var el=document.querySelector('[data-pay="cash'+CV.when+'"][data-pb="'+i+'"]');if(el)el.value=p['cash'+CV.when];
+    syncPb(p);save();update();
+  }
+  function setCount(d,v){
+    var n=(v===''||v===null||v===undefined)?0:Math.max(0,Math.floor(num(v))),o=cashObj();
+    if(n>0)o[d]=String(n);else delete o[d];
+    var p=cashPb();
+    if(p)applyCount(p);else{saveQC();renderCash();}
+  }
+  function renderCash(T){
+    if(!CASHBUILT)return;
+    var p=cashPb(),quick=!p,o=cashObj(),ae=document.activeElement;
+    var who='';
+    S.pbs.forEach(function(q,i){who+='<button type="button" data-who="'+i+'" class="'+(CV.who===String(i)?'on':'')+'">👤 '+esc(q.name||('Pump boy '+(i+1)))+'</button>';});
+    who+='<button type="button" data-who="q" class="'+(quick?'on':'')+'">🧮 Quick count</button>';
+    if($('cashWho').innerHTML!==who)$('cashWho').innerHTML=who;
+    $('cashWhen').style.display=quick?'none':'';$('cashWhenLbl').style.display=quick?'none':'';
+    $('cashWhen').querySelectorAll('button').forEach(function(b){b.className=b.dataset.when===CV.when?'on':'';});
+    var tot=0,pcs=0;
+    DENOMS.forEach(function(d){
+      var n=num(o[d]),el=document.querySelector('input[data-cden="'+d+'"]');
+      if(el&&el!==ae&&el.value!==(n>0?String(n):''))el.value=n>0?String(n):'';
+      var a=$('ca'+d);a.textContent=r0(n*d);a.className='ca'+(n>0?' on':'');
+      tot+=n*d;pcs+=n;
+    });
+    $('cbarTot').textContent=r0(tot);
+    $('cbarPcs').textContent=pcs+(pcs===1?' note / coin':' notes & coins');
+    $('cbarLbl').textContent=quick?'Quick count':((p.name||'Pump boy')+' · '+(CV.when==='Day'?'day cash':'night cash'));
+    var info;
+    if(quick){
+      info='<div class="note" style="margin:0">A quick count is only kept on this device and is not added to anyone’s settlement. Pick a pump boy above to count their cash for this shift.</div>';
+    }else{
+      T=T||totals();
+      var i=S.pbs.indexOf(p),exp=T.pb[i],coll=num(p.cash)+num(p.online),df=coll-exp,mine=S.nz.some(function(z){return z.pb===i+1;});
+      var st=state(df,mine&&exp>0);
+      info='<div class="ln"><span>Expected collection (from meter readings)</span><b>'+inr(exp)+'</b></div>'+
+        '<div class="ln"><span>Day cash · 9 PM</span><b>'+inr(num(p.cashDay))+'</b></div>'+
+        '<div class="ln"><span>Night cash · morning</span><b>'+inr(num(p.cashNight))+'</b></div>'+
+        '<div class="ln"><span>Online / UPI</span><b>'+inr(num(p.online))+'</b></div>'+
+        '<div class="diff '+st+'"><span>'+label(st)+'</span><span class="amt">'+(st==='neutral'?'₹0.00':((df>0?'+':'')+inr(df)))+'</span></div>'+
+        '<div class="note">This count fills <b>'+(CV.when==='Day'?'Day':'Night')+' cash</b> for '+esc(p.name||'this pump boy')+'. Online / UPI is entered on the Collections page.</div>';
+    }
+    $('cashInfo').innerHTML=info;
+  }
+
+  /* ---------- sub-page navigation (#shift, #readings, #collections, #cash, #summary, #history) ---------- */
+  var VIEWS=['shift','readings','collections','cash','summary','history'];
+  function route(){
+    var parts=(location.hash||'').replace(/^#\/?/,'').split('/'),v=parts[0];
+    if(VIEWS.indexOf(v)<0)v='shift';
+    if(v==='cash'&&parts[1]!==undefined&&parts[1]!==''){
+      if(parts[1]==='q'||S.pbs[parseInt(parts[1],10)])CV.who=parts[1]==='q'?'q':String(parseInt(parts[1],10));
+      if(parts[2])CV.when=parts[2]==='night'?'Night':'Day';
+      saveCV();
+    }
+    var prev=document.body.dataset.view;
+    document.querySelectorAll('section.view').forEach(function(sec){sec.hidden=sec.dataset.view!==v;});
+    document.querySelectorAll('#tabs a').forEach(function(a){var on=a.dataset.tab===v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+    document.body.dataset.view=v;
+    if(v==='cash')renderCash();
+    if(prev&&prev!==v)window.scrollTo(0,0);
+    var on=document.querySelector('#tabs a.on');if(on&&on.scrollIntoView)try{on.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}
+  }
+  window.addEventListener('hashchange',route);
   function stat(a,b){return '<div class="stat"><span>'+a+'</span><b>'+b+'</b></div>';}
   function kgf(v){return (Math.round(v*100)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg';}
   function updateStock(){
@@ -1730,10 +1942,6 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
     document.querySelectorAll('input[data-r]').forEach(function(el){var z=S.nz.filter(function(q){return q.id===el.dataset.id;})[0];if(z)setv(el,z[el.dataset.r]);});
     document.querySelectorAll('input[data-name]').forEach(function(el){var p=S.pbs[parseInt(el.dataset.name,10)];if(p)setv(el,p.name);});
     document.querySelectorAll('input[data-pay]').forEach(function(el){var p=S.pbs[parseInt(el.dataset.pb,10)];if(p)setv(el,p[el.dataset.pay]);});
-    document.querySelectorAll('input[data-den]').forEach(function(el){
-      var p=S.pbs[parseInt(el.dataset.pb,10)];if(!p)return;
-      var o=el.dataset.den==='day'?p.denDay:p.denNight;setv(el,(o||{})[el.dataset.d]);
-    });
     refreshAssignSelects();
   }
   function cloudDirty(){
@@ -1909,7 +2117,7 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
   }
   /*CLOUD_END*/
 
-  wireFilter();build();renderHistory();
+  buildCash();wireFilter();build();renderHistory();route();
   wireCloudUi();initCloud();
   try{if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
 })();
