@@ -158,6 +158,35 @@ pre#scanText{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,mono
 .sync.live{background:var(--ok-bg);color:var(--ok)}
 .sync.saving{background:var(--warn-bg);color:var(--diesel)}
 .sync.error{background:var(--bad-bg);color:var(--bad)}
+.sync.offline{background:var(--surface2);color:var(--muted)}
+button.sync{border:1px solid transparent;border-radius:99px;padding:4px 11px 4px 9px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:background-color .3s,color .3s}
+button.sync:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;position:relative}
+.sync.off .sdot,.sync.offline .sdot{opacity:.55}
+.sync.live .sdot::after{content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;animation:syPing 2.2s ease-out infinite}
+.sync.saving .sdot,.sp-ch .k-wait .sdot{animation:syBlink 1.1s ease-in-out infinite}
+@keyframes syPing{0%{transform:scale(1);opacity:.55}80%,100%{transform:scale(2.7);opacity:0}}
+@keyframes syBlink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.sdot,.sdot::after{animation:none!important}}
+.spanel{position:fixed;z-index:70;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;
+  box-shadow:0 14px 36px rgba(0,0,0,.2);padding:14px;display:grid;gap:12px;font-size:13.5px;animation:syIn .16s ease-out}
+.spanel[hidden]{display:none}
+@keyframes syIn{from{opacity:0;transform:translateY(-4px)}}
+.sp-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sp-head b{font-size:15px}
+.sp-msg{color:var(--muted);line-height:1.45}
+.sp-msg.bad{color:var(--bad)}
+.sp-kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0}
+.sp-kv dt{color:var(--muted)}
+.sp-kv dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sp-ch{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.sp-ch li{display:flex;align-items:center;gap:9px;padding:8px 11px;border-top:1px solid var(--border)}
+.sp-ch li:first-child{border-top:0}
+.sp-ch li b{flex:1;font-weight:600;color:var(--text)}
+.sp-ch li span{font-size:12.5px;color:inherit;text-align:right}
+.sp-ch .k-ok{color:var(--ok)} .sp-ch .k-wait{color:var(--diesel)} .sp-ch .k-bad{color:var(--bad)} .sp-ch .k-idle{color:var(--muted)}
+.spanel .row{gap:8px;justify-content:flex-end}
+.spanel .row button{padding:7px 12px;font-size:13px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
 .ov[hidden]{display:none}
 .ovcard{background:var(--surface);color:var(--text);border-radius:14px;padding:18px;max-width:380px;width:100%;display:grid;gap:12px;border:1px solid var(--border)}
@@ -225,7 +254,7 @@ body[data-view="cash"] .cbar{display:block}
       <small>2 MPDs · 8 nozzles · 3 pump boys · shift 9:00 AM → next day 9:00 AM</small></h1>
     <div class="row noprint">
       <span id="shiftChip" class="sync"></span>
-      <span id="syncChip" class="sync off">☁ Not signed in</span><button id="btnCloud">Sign in</button>
+      <button id="syncChip" type="button" class="sync off" aria-haspopup="dialog" aria-expanded="false" aria-controls="syncPanel" aria-live="polite"><i class="sdot" aria-hidden="true"></i><span>Not signed in</span></button><button id="btnCloud">Sign in</button>
       <button id="btnTheme" aria-label="Toggle theme">🌓</button>
     </div>
   </header>
@@ -416,6 +445,8 @@ body[data-view="cash"] .cbar{display:block}
     </div>
   </section>
 </div>
+
+<div id="syncPanel" class="spanel noprint" role="dialog" aria-label="Cloud sync status" hidden></div>
 
 <div id="loginOv" class="ov" hidden>
   <div class="ovcard">
@@ -2151,10 +2182,153 @@ body[data-view="cash"] .cbar{display:block}
     Object.keys(o.lubes).forEach(function(k){o.lubes[k].q='';});   /* prices and AdBlue rate stay */
     return o;
   }
-  function setChip(kind,text){var c=$('syncChip');if(!c)return;c.className='sync '+kind;c.textContent=text;}
-  function cloudErr(e){
-    var c=(e&&e.code)||'';
-    setChip('error',c==='permission-denied'?'Cloud: access denied (check rules and email)':'Cloud problem: '+(c||'unknown'));
+  /* ---- live connection status: every part of the sync reports its own state, the chip shows the overall picture ---- */
+  var AUTHC=/permission-denied|unauthenticated/;
+  var CH_LABEL={meta:'Shift in use',shift:'Current shift data',hist:'Saved history'};
+  function newCh(){return {st:'idle',code:'',tries:0,timer:null,gen:0,unsub:null,sub:null};}
+  CL.ch={meta:newCh(),shift:newCh(),hist:newCh()};
+  CL.mode='';CL.authing=false;CL.dirty=false;CL.pendingW=0;CL.wRetry='';CL.wErr=null;CL.failed=[];CL.lastSync=0;CL.started=false;
+  function syNoop(){}
+  function sySleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  function syAgo(t){
+    var s=Math.round((Date.now()-t)/1000);
+    if(s<5)return 'just now';if(s<60)return s+' s ago';if(s<3600)return Math.floor(s/60)+' min ago';
+    return new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  }
+  function syncState(){
+    var em=CL.user&&CL.user.email?CL.user.email:'this account';
+    if(CL.mode==='unavailable')return {k:'error',t:'Cloud unavailable',bad:1,m:'The cloud could not be loaded, so this device is working on its own. Reload the page when the internet is back.'};
+    if(!CL.user)return CL.skip?{k:'off',t:'This device only',m:'Not signed in. Everything is saved on this device only. Sign in to share the shift live between devices.'}
+                              :{k:'off',t:'Not signed in',m:'Sign in to save this shift online and share it live between your phones and computers.'};
+    if(!navigator.onLine)return {k:'offline',t:'Offline \u2013 saved here',m:'No internet connection. Your changes are kept on this device and sync automatically when the connection is back.'};
+    if(CL.authing)return {k:'saving',t:'Checking access\u2026',m:'Signed in as '+em+'. Getting the cloud ready\u2026'};
+    var list=Object.keys(CL.ch).map(function(n){return CL.ch[n];});
+    function any(st){return list.some(function(c){return c.st===st;});}
+    if(any('denied')||(CL.wErr&&CL.wErr.code==='permission-denied'))
+      return {k:'error',t:'Access denied',bad:1,m:'The cloud refused '+em+'. Make sure this exact email address is allowed in the Firestore security rules. It keeps retrying on its own, and your changes stay on this device until access works.'};
+    if(any('error'))return {k:'error',t:'Cloud problem',bad:1,m:'The cloud connection keeps failing. It retries on its own; your changes stay on this device meanwhile.'};
+    if(any('retry')||CL.wRetry)return {k:'saving',t:'Confirming access\u2026',m:'Your sign-in is still reaching the cloud. This normally takes a few seconds and retries on its own \u2013 you can keep working.'};
+    if(any('wait')||!CL.ready)return {k:'saving',t:'Connecting\u2026',m:'Loading the shared shift. You can keep working; changes are kept on this device meanwhile.'};
+    if(CL.wErr)return {k:'error',t:'Not saved',bad:1,m:'Some changes could not be saved ('+CL.wErr.code+'). Tap \u201cRetry now\u201d.'};
+    if(CL.dirty||CL.pendingW>0)return {k:'saving',t:'Saving\u2026',m:'Sending your latest changes to the cloud.'};
+    return {k:'live',t:'Live',m:'Everything on this screen is saved online and updates live from your other devices.'};
+  }
+  function chKind(st){return st==='ok'?'ok':(st==='denied'||st==='error')?'bad':st==='idle'?'idle':'wait';}
+  function chText(ch){
+    switch(ch.st){
+      case 'idle':return 'Waiting';
+      case 'wait':return 'Connecting\u2026';
+      case 'ok':return 'Live';
+      case 'retry':return (AUTHC.test(ch.code)?'Confirming access':'Reconnecting')+' \u00b7 try '+ch.tries;
+      case 'denied':return 'Access denied \u00b7 retrying';
+      default:return 'Problem ('+ch.code+') \u00b7 retrying';
+    }
+  }
+  var syChipSig='';
+  function renderSync(){
+    var c=$('syncChip');if(!c)return;
+    var s=syncState(),sig=s.k+'|'+s.t;
+    if(sig!==syChipSig){
+      syChipSig=sig;c.className='sync '+s.k;
+      c.innerHTML='<i class="sdot" aria-hidden="true"></i><span></span>';c.lastChild.textContent=s.t;
+    }
+    c.title=(CL.user&&CL.user.email?CL.user.email+' \u00b7 ':'')+'Tap for details';
+    var p=$('syncPanel');if(p&&!p.hidden)renderPanel(s);
+  }
+  function renderPanel(s){
+    var p=$('syncPanel'),u=CL.user,h='';
+    h+='<div class="sp-head"><b>Cloud sync</b><span class="sync '+s.k+'"><i class="sdot" aria-hidden="true"></i><span>'+esc(s.t)+'</span></span></div>';
+    h+='<div class="sp-msg'+(s.bad?' bad':'')+'">'+esc(s.m)+'</div>';
+    h+='<dl class="sp-kv"><dt>Account</dt><dd>'+esc(u&&u.email?u.email:'\u2014')+'</dd>'+
+       '<dt>Internet</dt><dd>'+(navigator.onLine?'Online':'Offline')+'</dd>'+
+       '<dt>Last synced</dt><dd>'+(u&&CL.lastSync?syAgo(CL.lastSync):'\u2014')+'</dd>'+
+       '<dt>Waiting to save</dt><dd>'+(u?(CL.pendingW+(CL.dirty?1:0)+CL.failed.length):0)+'</dd></dl>';
+    if(u){
+      h+='<ul class="sp-ch">'+Object.keys(CL.ch).map(function(n){
+        var ch=CL.ch[n];return '<li class="k-'+chKind(ch.st)+'"><i class="sdot" aria-hidden="true"></i><b>'+CH_LABEL[n]+'</b><span>'+esc(chText(ch))+'</span></li>';
+      }).join('')+'</ul>';
+      h+='<div class="row"><button type="button" data-sy="retry"'+(navigator.onLine?'':' disabled')+'>\u21bb Retry now</button><button type="button" data-sy="signout">Sign out</button></div>';
+    }else if(CL.mode!=='unavailable'){
+      h+='<div class="row"><button type="button" class="primary" data-sy="signin">Sign in</button></div>';
+    }
+    if(p._h!==h){p._h=h;p.innerHTML=h;}
+  }
+  function placePanel(){
+    var p=$('syncPanel'),c=$('syncChip');if(!p||p.hidden||!c)return;
+    var r=c.getBoundingClientRect(),w=Math.min(360,window.innerWidth-24);
+    p.style.width=w+'px';
+    p.style.left=Math.max(12,Math.min(r.right-w,window.innerWidth-w-12))+'px';
+    p.style.top=Math.max(8,r.bottom+8)+'px';
+  }
+  function togglePanel(open){
+    var p=$('syncPanel'),c=$('syncChip');if(!p)return;
+    if(open===undefined)open=p.hidden;
+    p.hidden=!open;c.setAttribute('aria-expanded',open?'true':'false');
+    if(open){renderSync();placePanel();}
+  }
+  /* ---- listeners that recover by themselves: a refused or broken listener is restarted with a fresh sign-in token ---- */
+  function closeCh(name,keep){
+    var ch=CL.ch[name];ch.gen++;clearTimeout(ch.timer);ch.timer=null;
+    if(ch.unsub){try{ch.unsub();}catch(e){}}ch.unsub=null;
+    if(!keep){ch.st='idle';ch.code='';ch.tries=0;ch.sub=null;}
+  }
+  function openCh(name,sub){
+    var ch=CL.ch[name];closeCh(name,true);ch.sub=sub;var g=ch.gen;
+    if(ch.st==='idle'||ch.st==='ok')ch.st='wait';
+    function seen(m){
+      if(g!==ch.gen)return false;
+      if(m&&!m.fromCache){if(ch.st!=='ok'){ch.st='ok';ch.code='';ch.tries=0;}CL.lastSync=Date.now();}
+      renderSync();return true;
+    }
+    function fail(e){if(g===ch.gen)chErr(name,e);}
+    try{ch.unsub=sub(seen,fail);}catch(e){fail(e);}
+    renderSync();
+  }
+  function chErr(name,e){
+    var ch=CL.ch[name],c=(e&&e.code)||'unknown';
+    closeCh(name,true);
+    ch.code=c;ch.tries++;
+    var fast=ch.tries<=5;                                  /* about 30 seconds of quick retries, then every 30 seconds */
+    ch.st=fast?'retry':(c==='permission-denied'?'denied':'error');
+    renderSync();
+    var delay=fast?Math.min(1000*Math.pow(2,ch.tries-1),16000):30000,g=ch.gen;
+    ch.timer=setTimeout(function(){
+      if(g!==ch.gen||!CL.user||!ch.sub)return;
+      var p=AUTHC.test(c)?CL.fb.refreshToken():Promise.resolve();
+      p.catch(syNoop).then(function(){if(g===ch.gen&&CL.user&&ch.sub)openCh(name,ch.sub);});
+    },delay);
+  }
+  /* ---- writes that retry: a refused save is sent again with a fresh token, and kept for "Retry now" if it still fails ---- */
+  async function cw(label,fn){
+    if(!CL.fb||!CL.user)return;
+    var uid=CL.user.uid;CL.pendingW++;renderSync();
+    try{
+      for(var i=0;;i++){
+        try{await fn();CL.lastSync=Date.now();if(!CL.failed.length)CL.wErr=null;return;}
+        catch(e){
+          var c=(e&&e.code)||'unknown';
+          if(!CL.user||CL.user.uid!==uid)return;
+          if(i>=4||c==='invalid-argument'){CL.wErr={code:c,label:label};CL.failed.push({label:label,fn:fn});return;}
+          CL.wRetry=c;renderSync();
+          if(AUTHC.test(c))await CL.fb.refreshToken().catch(syNoop);
+          await sySleep(800*Math.pow(2,i));
+        }
+      }
+    }finally{CL.pendingW--;CL.wRetry='';renderSync();}
+  }
+  function retryNow(){
+    if(!CL.fb)return;
+    if(!CL.user){showLogin();return;}
+    CL.fb.refreshToken().catch(syNoop).then(function(){
+      if(!CL.user)return;
+      Object.keys(CL.ch).forEach(function(n){
+        var ch=CL.ch[n];
+        if(ch.sub&&ch.st!=='ok'){ch.tries=0;ch.st=ch.st==='wait'?'wait':'retry';openCh(n,ch.sub);}
+      });
+      var f=CL.failed;CL.failed=[];CL.wErr=null;
+      f.forEach(function(x){cw(x.label,x.fn);});
+      renderSync();
+    });
   }
   function refreshInputs(){
     var ae=document.activeElement;
@@ -2171,26 +2345,25 @@ body[data-view="cash"] .cbar{display:block}
   }
   function cloudDirty(){
     if(!CL.fb||!CL.user||!CL.ready||CL.applying)return;
-    CL.lastEdit=Date.now();clearTimeout(CL.timer);setChip('saving','Saving\u2026');
+    CL.lastEdit=Date.now();clearTimeout(CL.timer);CL.dirty=true;renderSync();
     CL.timer=setTimeout(flushCloud,CL.debounceMs);
   }
   function stamp(d){d.updatedBy=CL.user&&CL.user.email?CL.user.email:'';if(CL.fb.stamp)d.updatedAt=CL.fb.stamp();return d;}
   function flushCloud(){
-    clearTimeout(CL.timer);
-    if(!CL.fb||!CL.user||!CL.ready||!CL.date)return;
+    clearTimeout(CL.timer);CL.dirty=false;
+    if(!CL.fb||!CL.user||!CL.ready||!CL.date){renderSync();return;}
     var cur=cloudShape(),d=diffObj(cur,CL.last||{});
-    if(!d)return;
-    d.date=CL.date;stamp(d);
+    if(!d){renderSync();return;}
+    var date=CL.date;d.date=date;stamp(d);
     CL.last=cur;
-    var p=CL.fb.setShift(CL.date,d);
-    if(p&&p.then)p.then(function(){setChip('live','Live');},cloudErr);
+    cw('Shift changes',function(){return CL.fb.setShift(date,d);});
   }
   function applyRemote(d){
     var first=!CL.ready;
     if(first&&hasReadings()){try{localStorage.setItem('pp-local-backup-'+S.date,JSON.stringify(S));}catch(e){}}
     CL.applying=true;S.date=CL.date;applyShape(d);CL.applying=false;
     CL.last=cloudShape();CL.ready=true;
-    localSave();refreshInputs();update();setChip('live','Live');
+    localSave();refreshInputs();update();renderSync();
   }
   function schedApply(){
     clearTimeout(CL.pendTimer);
@@ -2201,10 +2374,10 @@ body[data-view="cash"] .cbar{display:block}
   function createShift(){
     var shape=CL.seed?cloudShape():templateShape();
     if(!CL.seed){S.date=CL.date;CL.applying=true;applyShape(shape);CL.applying=false;}
-    var d=Object.assign({date:CL.date},cp(shape));stamp(d);
-    CL.fb.setShift(CL.date,d);
+    var date=CL.date,d=Object.assign({date:date},cp(shape));stamp(d);
+    cw('New shift',function(){return CL.fb.setShift(date,d);});
     CL.last=cloudShape();CL.ready=true;CL.seed=false;
-    localSave();refreshInputs();update();setChip('live','Live');
+    localSave();refreshInputs();update();renderSync();
   }
   function onShiftSnap(data,meta){
     meta=meta||{};
@@ -2212,10 +2385,12 @@ body[data-view="cash"] .cbar{display:block}
     if(meta.pending)return;                                /* our own changes are still on their way */
     CL.pend=data;schedApply();
   }
-  function subShift(date){CL.subShift=CL.fb.onShift(date,onShiftSnap,cloudErr);}
+  function subShift(date){
+    closeCh('shift');
+    openCh('shift',function(seen,fail){return CL.fb.onShift(date,function(d,m){if(seen(m))onShiftSnap(d,m);},fail);});
+  }
   function openShift(date){
-    if(CL.subShift){CL.subShift();CL.subShift=null;}
-    clearTimeout(CL.timer);clearTimeout(CL.pendTimer);
+    clearTimeout(CL.timer);clearTimeout(CL.pendTimer);CL.dirty=false;
     CL.date=date;CL.ready=false;CL.last=null;CL.pend=null;
     S.date=date;localSave();if($('date'))$('date').value=date;
     subShift(date);
@@ -2223,22 +2398,22 @@ body[data-view="cash"] .cbar{display:block}
   /* this device's screen becomes the shared shift for S.date (after Start next shift, or an Excel import with another date) */
   function cloudAdoptLocal(){
     if(!CL.fb||!CL.user)return;
-    clearTimeout(CL.timer);clearTimeout(CL.pendTimer);
-    if(CL.subShift){CL.subShift();CL.subShift=null;}
+    clearTimeout(CL.timer);clearTimeout(CL.pendTimer);CL.dirty=false;
     var nd=S.date,shape=cloudShape();
     CL.date=nd;CL.pend=null;
     var d=Object.assign({date:nd},cp(shape));stamp(d);
-    CL.fb.setShift(nd,d);CL.fb.setMeta({date:nd});
+    cw('New shift',function(){return CL.fb.setShift(nd,d);});
+    cw('Shift in use',function(){return CL.fb.setMeta({date:nd});});
     CL.last=shape;CL.ready=true;
     subShift(nd);
   }
   function cloudAfterReplace(){if(CL.user&&CL.ready&&S.date&&S.date!==CL.date)cloudAdoptLocal();}
   function switchShift(date){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date===CL.date)return;
-    flushCloud();CL.fb.setMeta({date:date});openShift(date);
+    flushCloud();cw('Shift in use',function(){return CL.fb.setMeta({date:date});});openShift(date);
   }
-  function cloudPushSnap(s){if(CL.fb&&CL.user&&s&&s.date)CL.fb.setSnap(s.date,s);}
-  function cloudDelSnap(date){if(CL.fb&&CL.user)CL.fb.delSnap(date);}
+  function cloudPushSnap(s){if(CL.fb&&CL.user&&s&&s.date)cw('History',function(){return CL.fb.setSnap(s.date,s);});}
+  function cloudDelSnap(date){if(CL.fb&&CL.user)cw('History',function(){return CL.fb.delSnap(date);});}
   function onShiftsSnap(list,meta){
     meta=meta||{};
     var cloudH=list.filter(function(x){return x.snap;}).map(function(x){return x.snap;});
@@ -2252,30 +2427,32 @@ body[data-view="cash"] .cbar{display:block}
     var sig=JSON.stringify(cloudH.map(function(h){return h.date+'|'+h.savedAt;}));
     if(sig!==CL.histSig){CL.histSig=sig;HIST=cloudH;saveHist();renderHistory();}
   }
+  function onMetaSnap(d,meta){
+    meta=meta||{};
+    if(!d||!d.date){
+      if(meta.fromCache||CL.date)return;                  /* first ever use: make this screen the shared shift (only once the server confirmed nothing exists) */
+      var ds=S.date||today();
+      CL.seed=true;cw('Shift in use',function(){return CL.fb.setMeta({date:ds});});openShift(ds);return;
+    }
+    if(d.date!==CL.date)openShift(d.date);
+  }
   function startSync(){
-    var fb=CL.fb;
-    CL.subMeta=fb.onMeta(function(d,meta){
-      meta=meta||{};
-      if(!d||!d.date){
-        if(meta.fromCache||CL.date)return;                /* first ever use: make this screen the shared shift (only once the server confirmed nothing exists) */
-        var ds=S.date||today();
-        CL.seed=true;fb.setMeta({date:ds});openShift(ds);return;
-      }
-      if(d.date!==CL.date)openShift(d.date);
-    },cloudErr);
-    CL.subHist=fb.onShifts(onShiftsSnap,cloudErr);
+    var fb=CL.fb;CL.started=true;
+    openCh('meta',function(seen,fail){return fb.onMeta(function(d,m){if(seen(m))onMetaSnap(d,m);},fail);});
+    openCh('hist',function(seen,fail){return fb.onShifts(function(l,m){if(seen(m))onShiftsSnap(l,m);},fail);});
   }
   function stopSync(){
-    [CL.subMeta,CL.subShift,CL.subHist].forEach(function(u){if(u){try{u();}catch(e){}}});
-    CL.subMeta=CL.subShift=CL.subHist=null;
+    Object.keys(CL.ch).forEach(function(n){closeCh(n);});
     clearTimeout(CL.timer);clearTimeout(CL.pendTimer);
-    CL.date='';CL.ready=false;CL.last=null;CL.pend=null;CL.seed=false;
+    CL.date='';CL.ready=false;CL.last=null;CL.pend=null;CL.seed=false;CL.started=false;
+    CL.dirty=false;CL.wErr=null;CL.failed=[];CL.wRetry='';CL.lastSync=0;
   }
   function authMsg(e){
     var c=(e&&e.code)||'';
     if(/invalid-credential|wrong-password|user-not-found|invalid-email|missing-password/.test(c))return 'Wrong email or password.';
     if(/network/.test(c))return 'No internet connection.';
     if(/too-many/.test(c))return 'Too many tries \u2013 please wait a few minutes.';
+    if(/user-disabled/.test(c))return 'This account has been switched off in Firebase.';
     return 'Could not sign in ('+(c||'unknown')+').';
   }
   async function makeFirebaseAdapter(){
@@ -2290,6 +2467,8 @@ body[data-view="cash"] .cbar{display:block}
       signIn:function(e,p){return Au.signInWithEmailAndPassword(auth,e,p);},
       signOut:function(){return Au.signOut(auth);},
       onAuth:function(cb){return Au.onAuthStateChanged(auth,cb);},
+      ready:function(){return auth.authStateReady?auth.authStateReady():Promise.resolve();},
+      refreshToken:function(){return auth.currentUser?auth.currentUser.getIdToken(true):Promise.resolve();},
       stamp:function(){return F.serverTimestamp();},
       setShift:function(date,data){return F.setDoc(F.doc(db,'shifts',date),data,{merge:true});},
       setMeta:function(data){return F.setDoc(F.doc(db,'meta','current'),data,{merge:true});},
@@ -2303,14 +2482,22 @@ body[data-view="cash"] .cbar{display:block}
       }
     };
   }
-  function showLogin(){var o=$('loginOv');if(o){o.hidden=false;$('loginErr').textContent='';}}
+  function showLogin(){var o=$('loginOv');if(o){o.hidden=false;$('loginErr').textContent='';togglePanel(false);}}
   function onAuthChange(u){
     if(u){
-      CL.user=u;CL.skip=false;$('loginOv').hidden=true;$('btnCloud').textContent='Sign out';$('syncChip').title=u.email||'';
-      setChip('saving','Connecting\u2026');startSync();
+      if(CL.user&&CL.user.uid===u.uid&&(CL.started||CL.authing))return;
+      if(CL.user&&CL.user.uid!==u.uid)stopSync();
+      CL.user=u;CL.skip=false;$('loginOv').hidden=true;$('btnCloud').textContent='Sign out';
+      CL.authing=true;renderSync();
+      /* start the live listeners only once this sign-in has a usable token, so the first requests are not sent without it */
+      var uid=u.uid;
+      u.getIdToken().catch(syNoop).then(function(){
+        if(!CL.user||CL.user.uid!==uid||CL.started)return;
+        CL.authing=false;startSync();renderSync();
+      });
     }else{
-      stopSync();CL.user=null;$('btnCloud').textContent='Sign in';$('syncChip').title='';
-      setChip('off','\u2601 Not signed in');
+      stopSync();CL.user=null;CL.authing=false;$('btnCloud').textContent='Sign in';
+      renderSync();
       if(!CL.skip)showLogin();
     }
   }
@@ -2318,27 +2505,44 @@ body[data-view="cash"] .cbar{display:block}
     try{
       CL.fb=await makeFirebaseAdapter();
     }catch(e){
-      setChip('error','Cloud unavailable \u2013 this device only');$('btnCloud').style.display='none';return;
+      CL.mode='unavailable';renderSync();$('btnCloud').style.display='none';return;
     }
     CL.fb.onAuth(onAuthChange);
   }
+  function doSignOut(){
+    if(!CL.fb||!CL.user)return;
+    if(!confirm('Sign out on this device? Your data stays safe in the cloud.'))return;
+    flushCloud();stopSync();togglePanel(false);CL.fb.signOut();
+  }
   function wireCloudUi(){
     $('btnLogin').addEventListener('click',async function(){
-      var em=$('loginEmail').value.trim(),pw=$('loginPass').value;
+      var em=$('loginEmail').value.trim(),pw=$('loginPass').value,b=$('btnLogin');
       if(!em||!pw){$('loginErr').textContent='Enter your email and password.';return;}
-      $('btnLogin').disabled=true;$('loginErr').textContent='';
+      if(!CL.fb){$('loginErr').textContent='The cloud is still loading \u2013 try again in a moment.';return;}
+      b.disabled=true;b.textContent='Signing in\u2026';$('loginErr').textContent='';
       try{await CL.fb.signIn(em,pw);$('loginPass').value='';}catch(e){$('loginErr').textContent=authMsg(e);}
-      $('btnLogin').disabled=false;
+      b.disabled=false;b.textContent='Sign in';
     });
     $('loginPass').addEventListener('keydown',function(e){if(e.key==='Enter')$('btnLogin').click();});
-    $('btnLocalOnly').addEventListener('click',function(){CL.skip=true;$('loginOv').hidden=true;setChip('off','This device only');});
+    $('btnLocalOnly').addEventListener('click',function(){CL.skip=true;$('loginOv').hidden=true;renderSync();});
     $('btnCloud').addEventListener('click',function(){
       if(!CL.fb)return;
-      if(CL.user){if(confirm('Sign out on this device? Your data stays safe in the cloud.'))CL.fb.signOut();}
-      else showLogin();
+      if(CL.user)doSignOut();else showLogin();
     });
-    window.addEventListener('offline',function(){if(CL.user)setChip('saving','Offline \u2013 saved here, will sync');});
-    window.addEventListener('online',function(){if(CL.user)setChip('saving','Syncing\u2026');});
+    $('syncChip').addEventListener('click',function(e){e.stopPropagation();togglePanel();});
+    $('syncPanel').addEventListener('click',function(e){
+      e.stopPropagation();
+      var b=e.target.closest('[data-sy]');if(!b)return;
+      var a=b.dataset.sy;
+      if(a==='retry')retryNow();else if(a==='signout')doSignOut();else if(a==='signin')showLogin();
+    });
+    document.addEventListener('click',function(){togglePanel(false);});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('syncPanel').hidden){togglePanel(false);$('syncChip').focus();}});
+    window.addEventListener('resize',placePanel);window.addEventListener('scroll',placePanel,{passive:true});
+    window.addEventListener('offline',renderSync);
+    window.addEventListener('online',function(){renderSync();if(CL.user)retryNow();});
+    setInterval(function(){if(!$('syncPanel').hidden)renderSync();},5000);
+    renderSync();
   }
   /*CLOUD_END*/
 
